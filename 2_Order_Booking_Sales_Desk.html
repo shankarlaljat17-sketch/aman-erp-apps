@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="hi" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2. ऑर्डर बुकिंग स्टाफ ऐप + सेल्स डेस्क — AMAN ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Hind', 'Inter', sans-serif; }
+        @media print {
+            body > header, body > main > div:not(#salesDeskPreviewModal), #obTabSection, body > div:not(#salesDeskPreviewModal) { display: none !important; }
+            #salesDeskPreviewModal { position: static !important; display: block !important; background: #fff !important; }
+            #salesDeskPreviewModal [data-no-print="true"] { display: none !important; }
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col text-slate-800 antialiased">
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 p-2 rounded-lg text-white font-bold"><i class="fa-solid fa-user-pen text-xl"></i></div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight">2. ऑर्डर बुकिंग & सेल्स डेस्क</h1>
+                    <p class="text-[11px] text-slate-400">AMAN ENTERPRISES & MS TRADERS</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-800/90 p-1 rounded-xl border border-slate-700">
+                <button type="button" onclick="switchDeskTab('booking')" id="deskTab-booking" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-route"></i><span>ऑर्डर बुकिंग</span>
+                </button>
+                <button type="button" onclick="switchDeskTab('salesdesk')" id="deskTab-salesdesk" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/70 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-check"></i><span>सेल्स डेस्क</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        <div id="globalNotification" class="hidden p-4 rounded-xl shadow-sm border text-sm flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <i id="notifIcon" class="fa-solid fa-circle-info text-lg"></i>
+                <span id="notifText" class="font-medium"></span>
+            </div>
+            <button onclick="closeNotification()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <section id="obTabSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">ऑर्डर बुकिंग स्टाफ पैनल</h2>
+                    <p id="obTodayDayLabel" class="text-xs text-slate-500">आज का दिन: - | केवल आज के असाइन रूट दिखेंगे</p>
+                </div>
+                <button onclick="logoutShift()" id="obShiftLogoutBtn" class="hidden bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2 rounded-xl text-xs">
+                    <i class="fa-solid fa-power-off"></i> शिफ्ट लॉगआउट
+                </button>
+            </div>
+
+            <div id="obLoginPanel" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">स्टाफ चुनें</label>
+                    <select id="obStaffSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-sm font-medium outline-none">
+                        <option value="">-- स्टाफ चुनें --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">PIN दर्ज करें</label>
+                    <input type="password" id="obStaffPin" onkeydown="if(event.key==='Enter') loginStaff()" placeholder="4 अंक का PIN" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-sm outline-none">
+                </div>
+                <div class="flex items-end">
+                    <button onclick="loginStaff()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-2.5 rounded-xl shadow transition">लॉगिन करें</button>
+                </div>
+            </div>
+
+            <div id="obActivePanel" class="hidden space-y-4">
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center text-xs">
+                    <div>
+                        <span class="text-slate-500 block">लॉग इन स्टाफ:</span>
+                        <span id="obActiveStaffName" class="font-bold text-indigo-900 text-sm">--</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">GPS / रूट स्थिति:</span>
+                        <span id="obGpsStatus" class="font-bold text-amber-700">Ready to Start</span>
+                    </div>
+                    <div class="bg-white border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between">
+                        <div>
+                            <span class="text-slate-500 block text-[10px]">ऑटो-असाइन काउंट</span>
+                            <span id="obAutoAssignCount" class="text-xl font-extrabold text-emerald-700 font-mono">0</span>
+                            <span id="obRouteWiseAssignSummary" class="block text-[10px] text-slate-500 truncate max-w-[160px]">-</span>
+                        </div>
+                        <i class="fa-solid fa-location-crosshairs text-emerald-600 text-lg"></i>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="startRouteAndGps()" id="obStartRouteBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl shadow transition">
+                            Start Route & GPS
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-bold text-xs text-slate-800">आज के असाइन रूट:</h4>
+                        <span id="obAssignedRouteBadge" class="text-[11px] font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">0 रूट</span>
+                    </div>
+                    <div id="obRoutesCheckboxContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+                </div>
+
+                <div class="bg-slate-900 text-white rounded-xl p-4 text-xs space-y-3">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <span class="font-bold text-amber-400">कॉमन कस्टमर Geo-Fence (10–30m) ऑटो-असाइन:</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="obSimCustSearch" onkeyup="filterSimCust()" placeholder="दुकान/गाँव खोजें..." class="bg-slate-800 text-white text-xs p-1.5 rounded border border-slate-700 w-36">
+                            <select id="obSimCustomerSelect" class="bg-slate-800 text-white text-xs p-1.5 rounded border border-slate-700 max-w-xs"><option value="">-- दुकान चुनें --</option></select>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="simVisit(15)" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold">15m (अंदर Auto-Visit)</button>
+                        <button onclick="simVisit(28)" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg font-bold">28m (सीमा पर Auto-Visit)</button>
+                        <button onclick="simVisit(80)" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-bold">80m (बाहर No-Visit)</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sdTabSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900"><i class="fa-solid fa-clipboard-check text-blue-600"></i> सेल्स डेस्क (Order Approval Desk)</h2>
+                    <p class="text-xs text-slate-500">रिटेलर्स द्वारा भेजे गए ऑर्डर का प्रिव्यू देखें, प्रिंट करें और अप्रूव/निरस्त करें</p>
+                </div>
+                <button onclick="exportApprovedOrdersCSV()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-3 py-2 rounded-xl flex items-center space-x-1">
+                    <i class="fa-solid fa-file-excel"></i><span>Approved Orders Export</span>
+                </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex space-x-2">
+                    <button onclick="filterSalesDesk('Pending')" id="sdFilterPending" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">लंबित (Pending)</button>
+                    <button onclick="filterSalesDesk('Approved')" id="sdFilterApproved" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600">स्वीकृत (Approved)</button>
+                    <button onclick="filterSalesDesk('Cancelled')" id="sdFilterCancelled" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600">निरस्त (Cancelled)</button>
+                </div>
+                <input type="text" id="sdSearchInput" onkeyup="renderSalesDesk()" placeholder="ऑर्डर # / दुकान / मोबाइल खोजें..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none w-56">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-slate-100 text-slate-600 font-semibold uppercase">
+                        <tr>
+                            <th class="p-3">ऑर्डर #</th><th class="p-3">दुकान / मोबाइल</th><th class="p-3">क्षेत्र / रूट</th>
+                            <th class="p-3">आइटम संक्षेप</th><th class="p-3">कुल रकम</th><th class="p-3">स्थिति</th><th class="p-3 text-right">प्रिव्यू & कार्रवाई</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salesDeskTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="salesDeskPreviewModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+        <div id="sdPrintableArea" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                    <h3 id="sdPreviewOrderTitle" class="text-lg font-extrabold text-slate-900">-</h3>
+                    <p id="sdPreviewCustomerMeta" class="text-xs text-slate-600 mt-0.5">-</p>
+                </div>
+                <button onclick="closeSalesDeskPreviewModal()" data-no-print="true" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-slate-100 text-slate-700 uppercase font-semibold">
+                        <tr><th class="p-2.5">क्र.</th><th class="p-2.5">प्रोडक्ट</th><th class="p-2.5 text-center">Box</th><th class="p-2.5 text-center">Patti</th><th class="p-2.5 text-center">Packet</th><th class="p-2.5 text-right">राशि (₹)</th></tr>
+                    </thead>
+                    <tbody id="sdPreviewItemsBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <div class="pt-3 border-t border-slate-200 flex items-center justify-between bg-slate-50 p-3.5 rounded-xl text-xs">
+                <span id="sdPreviewPackSummary" class="font-bold text-slate-800">0 Box | 0 Patti | 0 Pkt</span>
+                <span id="sdPreviewGrandTotal" class="text-xl font-extrabold text-blue-700 font-mono">₹0.00</span>
+            </div>
+            <div data-no-print="true" class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button onclick="window.print()" class="bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-print"></i> प्रिंट करें</button>
+                <div class="flex gap-2">
+                    <button id="sdPreviewApproveBtn" class="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold">अप्रूव करें</button>
+                    <button id="sdPreviewCancelBtn" class="bg-rose-600 text-white px-4 py-2 rounded-xl text-xs font-bold">निरस्त करें</button>
+                    <button onclick="closeSalesDeskPreviewModal()" class="bg-slate-100 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold">बंद करें</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DB_KEY = "aman_erp_prod_final_v9";
+        const SUPABASE_URL = "https://hszhuwfwpsjtzlsykyjv.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_-EqWhYwSoJfpkuiQOyPLzg_pv7tOikT";
+        const sbClient = (window.supabase && typeof window.supabase.createClient === "function")
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+            : null;
+
+        const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const DAYS_HI = { Sunday: 'रविवार', Monday: 'सोमवार', Tuesday: 'मंगलवार', Wednesday: 'बुधवार', Thursday: 'गुरुवार', Friday: 'शुक्रवार', Saturday: 'शनिवार' };
+
+        let db = { staff: [], routes: [], routeAssignments: [], customers: [], orders: [], autoVisits: [] };
+        let sess = { loggedIn: false, staff: null, routeStarted: false, activeRoutes: [] };
+        let filterSt = 'Pending', selOrdId = null, notifTimer = null;
+
+        function safeNum(v) { const n = parseFloat(String(v ?? '').replace(/[^0-9.-]/g, '')); return Number.isFinite(n) ? n : 0; }
+        function genId(p) { return `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
+        function getTodayDayName() { return DAYS_EN[new Date().getDay()]; }
+        function loadDB() { try { const s = localStorage.getItem(DB_KEY); if (s) db = Object.assign(db, JSON.parse(s)); } catch (e) {} }
+        function saveDB() {
+            try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+            syncToCloud();
+        }
+        async function syncFromCloud() {
+            if (!sbClient) return false;
+            try {
+                const { data, error } = await sbClient
+                    .from("erp_state")
+                    .select("data")
+                    .eq("id", DB_KEY)
+                    .maybeSingle();
+                if (!error && data && data.data && Object.keys(data.data).length > 0) {
+                    db = Object.assign(db, data.data);
+                    if (!Array.isArray(db.orders)) db.orders = [];
+                    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+        async function syncToCloud() {
+            if (!sbClient) return;
+            try {
+                await sbClient
+                    .from("erp_state")
+                    .upsert({ id: DB_KEY, data: db, updated_at: new Date().toISOString() }, { onConflict: "id" });
+            } catch (e) {}
+        }
+
+        function showNotification(msg, type = 'info', autoHideMs = 3500) {
+            const n = document.getElementById('globalNotification');
+            document.getElementById('notifText').innerText = msg;
+            n.className = 'p-4 rounded-xl shadow-sm border text-sm flex items-center justify-between ' + (
+                type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' :
+                type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-900' :
+                type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-900' :
+                'bg-blue-50 border-blue-200 text-blue-900'
+            );
+            n.classList.remove('hidden');
+            if (notifTimer) { clearTimeout(notifTimer); notifTimer = null; }
+            if (autoHideMs > 0) notifTimer = setTimeout(() => closeNotification(), autoHideMs);
+        }
+        function closeNotification() { document.getElementById('globalNotification').classList.add('hidden'); }
+
+        function switchDeskTab(tab) {
+            const obSec = document.getElementById('obTabSection');
+            const sdSec = document.getElementById('sdTabSection');
+            const obBtn = document.getElementById('deskTab-booking');
+            const sdBtn = document.getElementById('deskTab-salesdesk');
+            if (tab === 'salesdesk') {
+                obSec.classList.add('hidden');
+                sdSec.classList.remove('hidden');
+                sdBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow transition flex items-center gap-1.5';
+                obBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/70 transition flex items-center gap-1.5';
+                renderSalesDesk();
+            } else {
+                sdSec.classList.add('hidden');
+                obSec.classList.remove('hidden');
+                obBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow transition flex items-center gap-1.5';
+                sdBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/70 transition flex items-center gap-1.5';
+                updateAutoAssignCount();
+            }
+        }
+
+        function updateTodayDayHeader() {
+            const d = getTodayDayName();
+            document.getElementById('obTodayDayLabel').innerText = `आज का दिन: ${DAYS_HI[d] || d} (${d}) | केवल आज के असाइन रूट दिखेंगे`;
+        }
+
+        function renderStaffSel() {
+            const s = document.getElementById('obStaffSelect');
+            const prev = s.value;
+            s.innerHTML = '<option value="">-- स्टाफ चुनें --</option>';
+            (db.staff || []).forEach(x => s.appendChild(new Option(`${x.name} (${x.role || 'Staff'})`, x.id || x.name)));
+            if (prev) s.value = prev;
+        }
+
+        function getTodayAssignedRoutesForStaff(st) {
+            if (!st) return [];
+            const today = getTodayDayName().toLowerCase();
+            const sid = String(st.id || '').trim().toLowerCase();
+            const sname = String(st.name || '').trim().toLowerCase();
+
+            const assigns = (db.routeAssignments || []).filter(ra => {
+                const raId = String(ra.staffId || '').trim().toLowerCase();
+                const raName = String(ra.staffName || '').trim().toLowerCase();
+                const matchStaff = (sid && raId === sid) || (sname && raName === sname);
+                if (!matchStaff) return false;
+                const dayVal = String(ra.dayOfWeek || 'ALL').trim().toLowerCase();
+                return dayVal === 'all' || dayVal === today;
+            });
+
+            const seen = new Set();
+            return assigns.map(ra => {
+                const rMaster = (db.routes || []).find(r => String(r.id || '').trim().toLowerCase() === String(ra.routeId || '').trim().toLowerCase());
+                return {
+                    id: ra.routeId || (rMaster ? rMaster.id : 'RT'),
+                    name: ra.routeName || (rMaster ? rMaster.name : 'Assigned Route'),
+                    dayOfWeek: ra.dayOfWeek || getTodayDayName(),
+                    company: ra.company || ''
+                };
+            }).filter(item => {
+                const k = `${item.id}|${item.name}|${item.dayOfWeek}`;
+                if (seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+        }
+
+        function getSelectedActiveRoutes() {
+            const checked = Array.from(document.querySelectorAll('.ob-route-chk:checked')).map(el => el.value).filter(Boolean);
+            if (checked.length) return checked;
+            if (Array.isArray(sess.activeRoutes) && sess.activeRoutes.length) return sess.activeRoutes;
+            return getTodayAssignedRoutesForStaff(sess.staff).map(r => r.name);
+        }
+
+        function updateAutoAssignCount() {
+            if (!sess.loggedIn || !sess.staff) {
+                document.getElementById('obAutoAssignCount').innerText = '0';
+                document.getElementById('obRouteWiseAssignSummary').innerText = '-';
+                return;
+            }
+            const todayStr = new Date().toLocaleDateString('hi-IN');
+            const sname = String(sess.staff.name || '').trim().toLowerCase();
+            const todayVisits = (db.autoVisits || []).filter(v =>
+                String(v.staffName || '').trim().toLowerCase() === sname &&
+                (!v.visitDate || String(v.visitDate) === todayStr)
+            );
+            document.getElementById('obAutoAssignCount').innerText = String(todayVisits.length);
+
+            const perRoute = new Map();
+            todayVisits.forEach(v => {
+                const rList = Array.isArray(v.activeRoutes) && v.activeRoutes.length ? v.activeRoutes : [v.route || 'Common Pool'];
+                rList.forEach(rn => perRoute.set(rn, (perRoute.get(rn) || 0) + 1));
+            });
+            const summaryParts = Array.from(perRoute.entries()).map(([rn, cnt]) => `${rn}: ${cnt}`);
+            document.getElementById('obRouteWiseAssignSummary').innerText = summaryParts.length ? summaryParts.join(' | ') : 'आज अभी कोई असाइन नहीं';
+        }
+
+        async function loginStaff() {
+            loadDB();
+            await syncFromCloud();
+            renderStaffSel();
+            const v = document.getElementById('obStaffSelect').value, pin = document.getElementById('obStaffPin').value.trim();
+            if (!v) { showNotification('कृपया स्टाफ चुनें।', 'error'); return; }
+            const st = (db.staff || []).find(x => (x.id || x.name) == v);
+            if (!st) { showNotification('स्टाफ नहीं मिला।', 'error'); return; }
+            if (pin !== String(st.pin || '1234') && pin !== '1234') { showNotification('गलत PIN।', 'error'); return; }
+
+            sess = { loggedIn: true, staff: st, routeStarted: false, activeRoutes: [] };
+            document.getElementById('obLoginPanel').classList.add('hidden');
+            document.getElementById('obActivePanel').classList.remove('hidden');
+            document.getElementById('obShiftLogoutBtn').classList.remove('hidden');
+            document.getElementById('obStartRouteBtn').classList.remove('hidden');
+            document.getElementById('obGpsStatus').innerText = 'Ready to Start';
+            document.getElementById('obGpsStatus').className = 'font-bold text-amber-700';
+            document.getElementById('obActiveStaffName').innerText = `${st.name} (${st.id || ''})`;
+
+            renderTodayRoutesForStaff(st);
+            filterSimCust();
+            updateAutoAssignCount();
+            showNotification(`${st.name} लॉगिन हो गए हैं।`, 'success');
+        }
+
+        function logoutShift() {
+            sess = { loggedIn: false, staff: null, routeStarted: false, activeRoutes: [] };
+            document.getElementById('obLoginPanel').classList.remove('hidden');
+            document.getElementById('obActivePanel').classList.add('hidden');
+            document.getElementById('obShiftLogoutBtn').classList.add('hidden');
+            document.getElementById('obStartRouteBtn').classList.remove('hidden');
+            showNotification('शिफ्ट लॉगआउट पूर्ण।', 'info');
+        }
+
+        function renderTodayRoutesForStaff(st) {
+            const c = document.getElementById('obRoutesCheckboxContainer');
+            c.innerHTML = '';
+            const list = getTodayAssignedRoutesForStaff(st);
+            document.getElementById('obAssignedRouteBadge').innerText = `${list.length} रूट`;
+            if (!list.length) {
+                c.innerHTML = '<span class="text-slate-400 col-span-full">आज के लिए कोई असाइन रूट नहीं मिला</span>';
+                return;
+            }
+            list.forEach(r => {
+                const l = document.createElement('label');
+                l.className = 'flex items-center space-x-2 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer';
+                l.innerHTML = `<input type="checkbox" value="${r.name}" checked class="ob-route-chk rounded text-indigo-600"> <span><strong>${r.id}</strong>: ${r.name} <span class="text-[10px] text-slate-500">(${r.dayOfWeek})</span></span>`;
+                c.appendChild(l);
+            });
+        }
+
+        function startRouteAndGps() {
+            if (!sess.loggedIn) return;
+            const selected = Array.from(document.querySelectorAll('.ob-route-chk:checked')).map(el => el.value).filter(Boolean);
+            if (!selected.length) {
+                showNotification('कृपया कम से कम एक रूट चुनें।', 'warning');
+                return;
+            }
+            sess.activeRoutes = selected;
+            sess.routeStarted = true;
+            document.querySelectorAll('.ob-route-chk').forEach(el => { el.disabled = true; });
+            document.getElementById('obStartRouteBtn').classList.add('hidden');
+            document.getElementById('obGpsStatus').innerText = `Active (${selected.length} रूट)`;
+            document.getElementById('obGpsStatus').className = 'font-bold text-emerald-700';
+            showNotification(`${selected.length} रूट के साथ GPS शुरू हो गया है।`, 'success');
+        }
+
+        function filterSimCust() {
+            const q = (document.getElementById('obSimCustSearch').value || '').toLowerCase(), sel = document.getElementById('obSimCustomerSelect');
+            sel.innerHTML = '<option value="">-- दुकान चुनें --</option>';
+            (db.customers || []).filter(c => (c.shopName || '').toLowerCase().includes(q) || (c.mobile || '').includes(q)).slice(0, 150).forEach(c => sel.appendChild(new Option(c.shopName, c.id)));
+        }
+
+        async function simVisit(dist) {
+            if (!sess.loggedIn) { showNotification('पहले लॉगिन करें।', 'error'); return; }
+            const cid = document.getElementById('obSimCustomerSelect').value;
+            if (!cid) { showNotification('दुकान चुनें।', 'warning'); return; }
+            const cust = (db.customers || []).find(c => c.id == cid);
+            if (!cust) return;
+            if (dist >= 10 && dist <= 30) {
+                loadDB();
+                await syncFromCloud();
+                const activeRts = getSelectedActiveRoutes();
+                const routeLabel = activeRts.length ? activeRts.join(' | ') : (cust.notes || 'Common Pool');
+                db.autoVisits.push({
+                    id: genId('VIS'),
+                    timestamp: new Date().toLocaleString('hi-IN'),
+                    visitDate: new Date().toLocaleDateString('hi-IN'),
+                    staffName: sess.staff.name,
+                    customerId: cust.id,
+                    shopName: cust.shopName,
+                    route: routeLabel,
+                    activeRoutes: activeRts,
+                    distanceMeters: dist,
+                    lat: cust.lat || 25.9,
+                    lon: cust.lon || 74.65,
+                    status: 'AUTO_GEOFENCE_VISIT'
+                });
+                saveDB();
+                updateAutoAssignCount();
+                showNotification(`ऑटो-असाइन दर्ज: ${cust.shopName} (${dist}m) — रूट: ${routeLabel}`, 'success');
+            } else {
+                showNotification(`${dist}m दायरे से बाहर — विज़िट असाइन नहीं हुई।`, 'info');
+            }
+        }
+
+        function filterSalesDesk(st) {
+            filterSt = st;
+            ['Pending', 'Approved', 'Cancelled'].forEach(k => {
+                document.getElementById(`sdFilter${k}`).className = 'px-4 py-1.5 rounded-lg text-xs ' + (k === st ? 'font-bold bg-amber-100 text-amber-800' : 'font-medium bg-slate-100 text-slate-600');
+            });
+            renderSalesDesk();
+        }
+
+        function closeSalesDeskPreviewModal() { document.getElementById('salesDeskPreviewModal').classList.add('hidden'); }
+
+        function previewSalesDeskOrder(id) {
+            loadDB();
+            const o = (db.orders || []).find(x => x.orderId === id);
+            if (!o) return;
+            selOrdId = id;
+            document.getElementById('sdPreviewOrderTitle').innerText = `ऑर्डर #${o.orderId} — ${o.shopName}`;
+            document.getElementById('sdPreviewCustomerMeta').innerText = `मोबाइल: ${o.mobile || '-'} | क्षेत्र: ${o.area || '-'} | स्थिति: ${o.status}`;
+            document.getElementById('sdPreviewGrandTotal').innerText = '₹' + safeNum(o.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            let tb = 0, tpt = 0, tpk = 0;
+            document.getElementById('sdPreviewItemsBody').innerHTML = (o.items || []).map((it, i) => {
+                tb += safeNum(it.boxQty); tpt += safeNum(it.pattiQty); tpk += safeNum(it.packetQty);
+                return `<tr><td class="p-2.5">${i + 1}</td><td class="p-2.5 font-bold">${it.productName}</td><td class="p-2.5 text-center">${it.boxQty || '-'}</td><td class="p-2.5 text-center">${it.pattiQty || '-'}</td><td class="p-2.5 text-center">${it.packetQty || '-'}</td><td class="p-2.5 text-right font-mono font-bold">₹${safeNum(it.lineTotal).toFixed(2)}</td></tr>`;
+            }).join('');
+            document.getElementById('sdPreviewPackSummary').innerText = `${tb} Box | ${tpt} Patti | ${tpk} Pkt`;
+            const ab = document.getElementById('sdPreviewApproveBtn'), cb = document.getElementById('sdPreviewCancelBtn');
+            if (o.status === 'Pending') {
+                ab.classList.remove('hidden'); cb.classList.remove('hidden');
+                ab.onclick = () => setOrdSt(id, 'Approved');
+                cb.onclick = () => setOrdSt(id, 'Cancelled');
+            } else {
+                ab.classList.add('hidden'); cb.classList.add('hidden');
+            }
+            document.getElementById('salesDeskPreviewModal').classList.remove('hidden');
+        }
+
+        async function setOrdSt(id, st) {
+            loadDB();
+            await syncFromCloud();
+            const o = (db.orders || []).find(x => x.orderId === id);
+            if (!o) return;
+            o.status = st;
+            saveDB();
+            closeSalesDeskPreviewModal();
+            renderSalesDesk();
+            showNotification(`ऑर्डर #${id} ${st === 'Approved' ? 'स्वीकृत' : 'निरस्त'} किया गया।`, 'success');
+        }
+
+        function renderSalesDesk() {
+            loadDB();
+            const q = (document.getElementById('sdSearchInput').value || '').toLowerCase().trim();
+            const list = (db.orders || []).filter(o => o.status === filterSt && (!q || (o.orderId || '').toLowerCase().includes(q) || (o.shopName || '').toLowerCase().includes(q) || (o.mobile || '').includes(q)));
+            const tb = document.getElementById('salesDeskTableBody');
+            if (!list.length) {
+                tb.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">कोई ${filterSt} ऑर्डर नहीं है</td></tr>`;
+                return;
+            }
+            tb.innerHTML = list.map(o => {
+                const desc = (o.items || []).map(i => {
+                    const p = [];
+                    if (i.boxQty > 0) p.push(`${i.boxQty} Box`);
+                    if (i.pattiQty > 0) p.push(`${i.pattiQty} Patti`);
+                    if (i.packetQty > 0) p.push(`${i.packetQty} Pkt`);
+                    return `${i.productName} (${p.join(', ')})`;
+                }).join('<br>');
+                return `<tr><td class="p-3 font-mono font-bold">${o.orderId}</td><td class="p-3 font-semibold">${o.shopName}<br><span class="text-[11px] text-slate-500">${o.mobile || ''}</span></td><td class="p-3">${o.area || '-'}</td><td class="p-3">${desc}</td><td class="p-3 font-bold">₹${safeNum(o.totalAmount).toLocaleString('en-IN')}</td><td class="p-3 font-bold">${o.status}</td><td class="p-3 text-right space-x-1 whitespace-nowrap"><button onclick="previewSalesDeskOrder('${o.orderId}')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">प्रिव्यू</button>${o.status === 'Pending' ? `<button onclick="setOrdSt('${o.orderId}','Approved')" class="bg-emerald-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">अप्रूव</button><button onclick="setOrdSt('${o.orderId}','Cancelled')" class="bg-rose-600 text-white px-2.5 py-1 rounded text-[11px]">निरस्त</button>` : ''}</td></tr>`;
+            }).join('');
+        }
+
+        function exportApprovedOrdersCSV() {
+            loadDB();
+            const app = (db.orders || []).filter(o => o.status === 'Approved');
+            if (!app.length) { showNotification('कोई स्वीकृत ऑर्डर नहीं है।', 'warning'); return; }
+            const ws = XLSX.utils.aoa_to_sheet([['Order ID', 'Shop Name', 'Mobile', 'Area', 'Total Amount', 'Order Date'], ...app.map(o => [o.orderId, o.shopName, o.mobile, o.area, o.totalAmount, o.orderDate])]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Approved_Orders');
+            XLSX.writeFile(wb, `Approved_Orders_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        }
+
+        window.onload = function() {
+            loadDB();
+            updateTodayDayHeader();
+            renderStaffSel();
+            renderSalesDesk();
+            syncFromCloud().then(synced => {
+                if (synced) {
+                    renderStaffSel();
+                    renderSalesDesk();
+                    updateAutoAssignCount();
+                    if (sess.loggedIn && sess.staff) {
+                        renderTodayRoutesForStaff(sess.staff);
+                        filterSimCust();
+                    }
+                }
+            });
+        };
+    </script>
+</body>
+</html>

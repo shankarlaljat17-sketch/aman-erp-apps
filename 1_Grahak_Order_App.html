@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="hi" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1. ग्राहक ऑर्डर ऐप — AMAN ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Hind', 'Inter', sans-serif; }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+        .qty-black-box,
+        input.qty-black-box[type="number"] {
+            background-color: #000000 !important;
+            color: #ffffff !important;
+            border: 1px solid #475569 !important;
+        }
+        .qty-black-box:focus,
+        input.qty-black-box[type="number"]:focus {
+            outline: none !important;
+            background-color: #000000 !important;
+            color: #ffffff !important;
+            border-color: #10b981 !important;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3) !important;
+        }
+        .qty-black-box::placeholder {
+            color: #64748b !important;
+        }
+        @media print {
+            body > header,
+            body > main > div:not(#orderConfirmModal):not(#savedOrderDetailModal),
+            #retailerTab-dashboard,
+            #retailerTab-order > div:first-child,
+            #retailerTab-order #retOrderFormArea > div:first-child { display: none !important; }
+            #orderConfirmModal,
+            #savedOrderDetailModal { position: static !important; background: #fff !important; padding: 0 !important; }
+            [data-no-print="true"] { display: none !important; }
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col text-slate-800 antialiased">
+    <header class="bg-slate-900 text-white shadow-md z-40 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-br from-emerald-500 to-teal-700 p-2 rounded-xl text-white font-bold shadow">
+                    <i class="fa-solid fa-store text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">1. ग्राहक ऑर्डर ऐप</h1>
+                    <p class="text-xs text-slate-400">AMAN ENTERPRISES & MS TRADERS</p>
+                </div>
+            </div>
+
+            <div id="retailerAppTabs" class="hidden flex items-center gap-2 bg-slate-800/90 p-1 rounded-xl border border-slate-700">
+                <button type="button" onclick="switchRetailerTab('dashboard')" id="retTabBtn-dashboard" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-chart-pie"></i><span>डैशबोर्ड</span>
+                </button>
+                <button type="button" onclick="switchRetailerTab('order')" id="retTabBtn-order" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/70 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-cart-plus"></i><span>ऑर्डर</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div id="globalNotification" class="hidden p-4 rounded-xl shadow-sm border text-sm flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <i id="notifIcon" class="fa-solid fa-circle-info text-lg"></i>
+                <span id="notifText" class="font-medium"></span>
+            </div>
+            <button onclick="closeNotification()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div id="submittedOrderIdCard" class="hidden bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+            <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">ऑर्डर सफलतापूर्वक दर्ज — आपकी ऑर्डर ID</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="lastSubmittedOrderIdText" onclick="openOrderPreviewById(lastSubmittedOrderId)" class="text-lg font-extrabold font-mono text-indigo-700 underline bg-white px-3 py-1 rounded-lg border border-emerald-200 cursor-pointer">-</button>
+                    <span id="lastSubmittedOrderMeta" class="text-xs text-slate-600"></span>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="switchRetailerTab('order')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-plus"></i> नया ऑर्डर
+                </button>
+            </div>
+        </div>
+
+        <div id="retLoginCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">रिटेलर पोर्टल लॉगिन</h2>
+                    <p class="text-xs text-slate-500">अपने मोबाइल नंबर से लॉगिन करें — डैशबोर्ड विश्लेषण और ऑर्डर टैब खुल जाएगा</p>
+                </div>
+                <div class="flex items-center space-x-2 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-1.5 rounded-xl text-xs">
+                    <i class="fa-solid fa-bell text-amber-600"></i>
+                    <span>अलर्ट:</span>
+                    <button onclick="simulateReminder('9:00 AM')" class="bg-white px-2 py-1 rounded shadow-xs hover:bg-amber-100">9:00 AM</button>
+                    <button onclick="simulateReminder('12:00 PM')" class="bg-white px-2 py-1 rounded shadow-xs hover:bg-amber-100">12:00 PM</button>
+                    <button onclick="simulateReminder('2:00 PM')" class="bg-white px-2 py-1 rounded shadow-xs hover:bg-amber-100 font-bold text-rose-600">2:00 PM अंतिम</button>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">रिटेलर मोबाइल नंबर दर्ज करें (10 अंक)</label>
+                        <input type="tel" id="retMobileInput" maxlength="12" onkeydown="if(event.key==='Enter') loginRetailerByMobile()" placeholder="उदा. 8807155120" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <button onclick="loginRetailerByMobile()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold p-2.5 rounded-xl shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-right-to-bracket"></i><span>दुकान खोलें (Login)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="retPortalWorkspace" class="hidden space-y-6">
+            <section id="retailerTab-dashboard" class="space-y-6">
+                <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl shadow-md p-5 border border-slate-700/80">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-700/80 pb-4">
+                        <div class="space-y-1">
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
+                                <i class="fa-solid fa-circle-check"></i> पंजीकृत दुकान प्रोफ़ाइल
+                            </span>
+                            <h2 id="dashShopName" class="text-2xl font-extrabold text-white tracking-wide">-</h2>
+                            <p id="dashShopSubMeta" class="text-xs text-slate-300">-</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div id="retMultipleShopWrap" class="hidden">
+                                <select id="retMultiShopSelect" onchange="selectMatchedRetailerShop()" class="bg-slate-900 border border-emerald-400/50 text-white rounded-xl px-3 py-2 text-xs font-bold"></select>
+                            </div>
+                            <button type="button" onclick="switchRetailerTab('order')" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs shadow transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-cart-plus"></i><span>नया ऑर्डर लगाएँ</span>
+                            </button>
+                            <button type="button" onclick="logoutRetailer()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-2 rounded-xl text-xs border border-slate-600 transition">
+                                <i class="fa-solid fa-arrow-right-from-bracket"></i> नंबर बदलें
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4 text-xs">
+                        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+                            <span class="text-slate-400 block text-[11px]">पंजीकृत दुकान</span>
+                            <span id="dashBasicShop" class="font-extrabold text-emerald-300 text-sm mt-0.5 block truncate">-</span>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+                            <span class="text-slate-400 block text-[11px]">फर्म / कंपनी</span>
+                            <span id="dashBasicCompany" class="font-extrabold text-amber-300 text-sm mt-0.5 block truncate">-</span>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+                            <span class="text-slate-400 block text-[11px]">पिछला बकाया</span>
+                            <span id="dashPrevBalance" class="font-extrabold text-rose-300 text-base font-mono mt-0.5 block">₹0</span>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+                            <span class="text-slate-400 block text-[11px]">ऑर्डर स्थिति</span>
+                            <span id="dashCreditStatus" class="font-extrabold text-emerald-400 text-sm mt-0.5 block">Normal</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                        <span class="text-xs text-slate-500 font-medium block">कुल लगाए गए ऑर्डर</span>
+                        <span id="dashTotalOrdersCount" class="text-2xl font-extrabold text-slate-900 font-mono mt-1 block">0</span>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                        <span class="text-xs text-slate-500 font-medium block">कुल ऑर्डर राशि</span>
+                        <span id="dashTotalOrdersAmount" class="text-2xl font-extrabold text-emerald-700 font-mono mt-1 block">₹0.00</span>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                        <span class="text-xs text-slate-500 font-medium block">अंतिम बिल राशि</span>
+                        <span id="dashLastBillAmount" class="text-2xl font-extrabold text-indigo-700 font-mono mt-1 block">₹0.00</span>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                        <span class="text-xs text-slate-500 font-medium block">पिछले बिल से तुलना</span>
+                        <span id="dashLastBillDiffBadge" class="text-lg font-extrabold text-slate-700 font-mono mt-1.5 block">कोई तुलना नहीं</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-file-invoice-dollar text-indigo-600"></i> लास्ट बिल से एनालिसिस
+                            </h3>
+                            <span id="lastBillIdPill" class="text-[11px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 rounded-full">-</span>
+                        </div>
+                        <div id="lastBillAnalysisBox" class="space-y-3 text-xs text-slate-700">
+                            <div class="text-slate-400 text-center py-6">अभी कोई ऑर्डर दर्ज नहीं हुआ है</div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-boxes-stacked text-emerald-600"></i> आइटम-वाइज़ एनालिसिस
+                            </h3>
+                            <span id="itemAnalysisCountBadge" class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">0 आइटम</span>
+                        </div>
+                        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                            <table class="w-full text-left text-xs text-slate-700">
+                                <thead class="bg-slate-100 text-slate-600 uppercase font-semibold sticky top-0">
+                                    <tr>
+                                        <th class="p-2.5">प्रोडक्ट</th>
+                                        <th class="p-2.5 text-center">ऑर्डर बार</th>
+                                        <th class="p-2.5 text-center">कुल मात्रा</th>
+                                        <th class="p-2.5 text-right">कुल राशि (₹)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="itemWiseAnalysisBody" class="divide-y divide-slate-100">
+                                    <tr><td colspan="4" class="p-6 text-center text-slate-400">कोई ऑर्डर डेटा उपलब्ध नहीं है</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="retailerTab-order" class="hidden space-y-4">
+                <div class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 text-white rounded-2xl border border-emerald-500/40 shadow-lg p-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">क्वांटिटी (Box | Patti | Pkt)</span>
+                                <span id="topBarPackSummary" class="font-extrabold text-emerald-300 text-sm font-mono">0 Box | 0 Patti | 0 Pkt</span>
+                            </div>
+                            <div class="border-l border-slate-700 pl-3">
+                                <span class="text-slate-400 block text-[10px]">कुल बिल राशि</span>
+                                <span id="topBarBillTotal" class="font-extrabold text-amber-400 text-lg font-mono">₹0.00</span>
+                            </div>
+                            <div class="border-l border-slate-700 pl-3">
+                                <span class="text-slate-400 block text-[10px]">पिछला बकाया</span>
+                                <span id="topBarPrevBalance" class="font-bold text-rose-300 text-sm font-mono">₹0</span>
+                            </div>
+                            <div class="border-l border-slate-700 pl-3">
+                                <span class="text-slate-400 block text-[10px]">पिछला ऑर्डर</span>
+                                <span id="topBarPrevOrderInfo" class="font-bold text-indigo-300 text-xs font-mono">कोई नहीं</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" onclick="openOrderConfirmModal()" id="topBarPreviewBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1">
+                                <i class="fa-solid fa-eye"></i><span>प्रिव्यू</span>
+                            </button>
+                            <button type="button" onclick="submitRetailerOrder()" id="topBarSubmitBtn" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl shadow transition flex items-center gap-1">
+                                <i class="fa-solid fa-paper-plane"></i><span>सबमिट</span>
+                            </button>
+                            <button type="button" onclick="printTodayOrder()" id="topBarPrintBtn" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl border border-slate-600 transition flex items-center gap-1">
+                                <i class="fa-solid fa-print"></i><span>प्रिंट</span>
+                            </button>
+                            <button type="button" onclick="downloadTodayOrder()" id="topBarDownloadBtn" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1">
+                                <i class="fa-solid fa-download"></i><span>डाउनलोड</span>
+                            </button>
+                            <button type="button" onclick="printTodayOrder()" id="topBarPdfBtn" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1">
+                                <i class="fa-solid fa-file-pdf"></i><span>पीडीएफ</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="retOrderFormArea" class="space-y-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-sm">प्रोडक्ट कैटलॉग — मात्रा भरते ही ऊपर पट्टी में बिल अपडेट होगा</h3>
+                                <p id="orderShopBanner" class="text-[11px] text-slate-500">-</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="retCategoryFilter" onchange="renderRetailerCatalog()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-medium outline-none">
+                                    <option value="ALL">सभी कैटगरी</option>
+                                </select>
+                                <input type="text" id="retProductSearch" onkeyup="renderRetailerCatalog()" placeholder="प्रोडक्ट खोजें..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none w-48 sm:w-60">
+                            </div>
+                        </div>
+                        <div id="retCatalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[66vh] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="orderConfirmModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-slate-900 text-base">आज का ऑर्डर प्रिव्यू</h3>
+                <button onclick="closeOrderConfirmModal()" data-no-print="true" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs">
+                <div class="font-bold text-slate-900 text-sm" id="modalPreviewShopName">-</div>
+                <div class="text-slate-600" id="modalPreviewShopMeta">-</div>
+            </div>
+            <div class="max-h-60 overflow-y-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
+                        <tr><th class="p-2">प्रोडक्ट</th><th class="p-2 text-center">मात्रा</th><th class="p-2 text-right">राशि (₹)</th></tr>
+                    </thead>
+                    <tbody id="modalPreviewItemsBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <div class="bg-slate-900 text-white p-3.5 rounded-xl flex items-center justify-between">
+                <span class="text-xs text-slate-300">कुल बिल राशि:</span>
+                <span id="modalPreviewGrandTotal" class="text-xl font-extrabold text-emerald-400 font-mono">₹0.00</span>
+            </div>
+            <div data-no-print="true" class="flex flex-wrap gap-2">
+                <button onclick="closeOrderConfirmModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs">बंद करें</button>
+                <button onclick="submitRetailerOrder()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg"><i class="fa-solid fa-paper-plane"></i> सबमिट करें</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="savedOrderDetailModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-bold uppercase text-indigo-600 block">ऑर्डर बिल विवरण</span>
+                    <h3 id="savedOrdModalTitle" class="font-extrabold text-slate-900 text-base font-mono">-</h3>
+                </div>
+                <button onclick="closeSavedOrderDetailModal()" data-no-print="true" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div id="savedOrdModalMeta" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1"></div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
+                        <tr><th class="p-2">प्रोडक्ट</th><th class="p-2 text-center">मात्रा</th><th class="p-2 text-right">राशि (₹)</th></tr>
+                    </thead>
+                    <tbody id="savedOrdModalItems" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <div class="bg-slate-900 text-white p-3.5 rounded-xl flex items-center justify-between">
+                <span class="text-xs text-slate-300">कुल ऑर्डर राशि:</span>
+                <span id="savedOrdModalTotal" class="text-xl font-extrabold text-emerald-400 font-mono">₹0.00</span>
+            </div>
+            <div data-no-print="true" class="flex justify-end">
+                <button onclick="closeSavedOrderDetailModal()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-5 py-2.5 rounded-xl text-xs">बंद करें</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DB_KEY = "aman_erp_prod_final_v9";
+        const SUPABASE_URL = "https://hszhuwfwpsjtzlsykyjv.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_-EqWhYwSoJfpkuiQOyPLzg_pv7tOikT";
+        const sbClient = (window.supabase && typeof window.supabase.createClient === "function")
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+            : null;
+
+        let db = { products: [], customers: [], accounts: [], orders: [], creditEntries: [], unloads: [], gallaNotes: { 500:0,200:0,100:0,50:0,20:0,10:0,5:0 } };
+        let retailerCart = {};
+        let retailerSession = { loggedIn: false, mobile: '', matchedShops: [], activeShop: null };
+        let activeRetailerTab = 'dashboard';
+        let lastSubmittedOrderId = null;
+        let notifTimer = null;
+
+        function safeNum(v) {
+            const n = parseFloat(String(v ?? '').replace(/[^0-9.-]/g, ''));
+            return Number.isFinite(n) ? n : 0;
+        }
+        function genId(p) {
+            return `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        }
+        function normalizePhone(r) {
+            const d = String(r ?? '').split(',')[0].replace(/\D/g, '');
+            return d.length >= 10 ? d.slice(-10) : d;
+        }
+        function blockQtyStepKeys(e) {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+            }
+        }
+        function fmtQtyVal(n) {
+            const v = Math.max(0, Math.floor(safeNum(n)));
+            return v > 0 ? String(v) : '';
+        }
+        function loadDB() {
+            try {
+                const s = localStorage.getItem(DB_KEY);
+                if (s) db = Object.assign(db, JSON.parse(s));
+            } catch (e) {}
+            if (!Array.isArray(db.orders)) db.orders = [];
+        }
+        function saveDB() {
+            try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+            syncToCloud();
+        }
+        async function syncFromCloud() {
+            if (!sbClient) return false;
+            try {
+                const { data, error } = await sbClient
+                    .from("erp_state")
+                    .select("data")
+                    .eq("id", DB_KEY)
+                    .maybeSingle();
+                if (!error && data && data.data && Object.keys(data.data).length > 0) {
+                    db = Object.assign(db, data.data);
+                    if (!Array.isArray(db.orders)) db.orders = [];
+                    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+        async function syncToCloud() {
+            if (!sbClient) return;
+            try {
+                await sbClient
+                    .from("erp_state")
+                    .upsert({ id: DB_KEY, data: db, updated_at: new Date().toISOString() }, { onConflict: "id" });
+            } catch (e) {}
+        }
+
+        function showNotification(msg, type = 'info', autoHideMs = 4000) {
+            const n = document.getElementById('globalNotification');
+            document.getElementById('notifText').innerText = msg;
+            n.className = 'p-4 rounded-xl shadow-sm border text-sm flex items-center justify-between ' + (
+                type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' :
+                type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-900' :
+                type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-900' :
+                'bg-blue-50 border-blue-200 text-blue-900'
+            );
+            n.classList.remove('hidden');
+
+            if (notifTimer) { clearTimeout(notifTimer); notifTimer = null; }
+            if (autoHideMs > 0) {
+                notifTimer = setTimeout(() => closeNotification(), autoHideMs);
+            }
+        }
+        function closeNotification() {
+            document.getElementById('globalNotification').classList.add('hidden');
+        }
+        function simulateReminder(t) {
+            showNotification(`अलर्ट (${t}): कृपया आज का ऑर्डर बुकिंग सबमिट करें।`, 'info', 4000);
+        }
+
+        function switchRetailerTab(tabName) {
+            if (!retailerSession.loggedIn) return;
+            activeRetailerTab = tabName;
+            const dashSec = document.getElementById('retailerTab-dashboard');
+            const ordSec = document.getElementById('retailerTab-order');
+            const dashBtn = document.getElementById('retTabBtn-dashboard');
+            const ordBtn = document.getElementById('retTabBtn-order');
+
+            if (tabName === 'order') {
+                dashSec.classList.add('hidden');
+                ordSec.classList.remove('hidden');
+                document.getElementById('retOrderFormArea').classList.remove('hidden');
+                ordBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition flex items-center gap-1.5';
+                dashBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/70 transition flex items-center gap-1.5';
+                renderRetailerCatalog();
+                renderRetailerOrderPreview();
+                syncTopBarPreviousOrderAndBalance();
+            } else {
+                ordSec.classList.add('hidden');
+                dashSec.classList.remove('hidden');
+                dashBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition flex items-center gap-1.5';
+                ordBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/70 transition flex items-center gap-1.5';
+                renderCustomerDashboard();
+            }
+        }
+
+        function getOrdersForShop(customer) {
+            const orders = Array.isArray(db.orders) ? db.orders : [];
+            if (!customer) return orders;
+            const custMob = normalizePhone(customer.mobile);
+            return orders.filter(o =>
+                (customer.id && String(o.customerId) === String(customer.id)) ||
+                (customer.shopName && String(o.shopName || '').trim().toLowerCase() === String(customer.shopName || '').trim().toLowerCase()) ||
+                (custMob && normalizePhone(o.mobile) === custMob)
+            );
+        }
+
+        function getLatestOrderForShop(customer) {
+            const list = getOrdersForShop(customer);
+            if (list.length) return list[list.length - 1];
+            const all = Array.isArray(db.orders) ? db.orders : [];
+            return all.length ? all[all.length - 1] : null;
+        }
+
+        function getOrderQtySummary(ord) {
+            let b = 0, pt = 0, pk = 0;
+            (ord.items || []).forEach(it => {
+                b += safeNum(it.boxQty);
+                pt += safeNum(it.pattiQty);
+                pk += safeNum(it.packetQty);
+            });
+            return `${b} Box | ${pt} Patti | ${pk} Pkt`;
+        }
+
+        function openOrderPreviewById(orderId) {
+            loadDB();
+            const ord = (db.orders || []).find(o => String(o.orderId) === String(orderId));
+            if (!ord) {
+                showNotification(`ऑर्डर #${orderId} नहीं मिला।`, 'warning', 3500);
+                return;
+            }
+            const c = retailerSession.activeShop;
+            const prevBal = ord.prevBalance !== undefined ? safeNum(ord.prevBalance) : (c ? safeNum(c.openingBalance) : 0);
+
+            document.getElementById('savedOrdModalTitle').innerText = `ऑर्डर ID: ${ord.orderId}`;
+            document.getElementById('savedOrdModalMeta').innerHTML = `
+                <div><strong>दुकान:</strong> ${ord.shopName || '-'} (${ord.mobile || '-'})</div>
+                <div><strong>कंपनी:</strong> ${ord.company || (c ? c.company : '-') || '-'} | <strong>क्षेत्र:</strong> ${ord.area || '-'}</div>
+                <div><strong>दिनांक:</strong> ${ord.orderDate || '-'} | <strong>मात्रा:</strong> ${getOrderQtySummary(ord)} | <strong>स्थिति:</strong> ${ord.status || 'Pending'}</div>
+                <div><strong>पिछला बकाया:</strong> ₹${prevBal.toLocaleString('en-IN')}</div>
+            `;
+            document.getElementById('savedOrdModalItems').innerHTML = (ord.items || []).map(it => {
+                const parts = [];
+                if (it.boxQty > 0) parts.push(`${it.boxQty} Box`);
+                if (it.pattiQty > 0) parts.push(`${it.pattiQty} Patti`);
+                if (it.packetQty > 0) parts.push(`${it.packetQty} Pkt`);
+                return `<tr><td class="p-2 font-semibold">${it.productName}</td><td class="p-2 text-center font-mono text-indigo-700 font-bold">${parts.join(' + ') || '-'}</td><td class="p-2 text-right font-mono font-bold">₹${safeNum(it.lineTotal).toFixed(2)}</td></tr>`;
+            }).join('');
+            document.getElementById('savedOrdModalTotal').innerText = '₹' + safeNum(ord.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('savedOrderDetailModal').classList.remove('hidden');
+        }
+
+        function closeSavedOrderDetailModal() {
+            document.getElementById('savedOrderDetailModal').classList.add('hidden');
+        }
+
+        function renderCustomerDashboard() {
+            loadDB();
+            const c = retailerSession.activeShop;
+            if (!c) return;
+
+            const orders = getOrdersForShop(c);
+            const totalAmt = orders.reduce((s, o) => s + safeNum(o.totalAmount), 0);
+            const lastOrd = orders.length ? orders[orders.length - 1] : null;
+            const prevOrd = orders.length > 1 ? orders[orders.length - 2] : null;
+
+            document.getElementById('dashTotalOrdersCount').innerText = String(orders.length);
+            document.getElementById('dashTotalOrdersAmount').innerText = '₹' + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('dashLastBillAmount').innerText = lastOrd ? ('₹' + safeNum(lastOrd.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : '₹0.00';
+
+            const pillEl = document.getElementById('lastBillIdPill');
+            if (lastOrd) {
+                pillEl.innerHTML = `<button type="button" onclick="openOrderPreviewById('${lastOrd.orderId}')" class="underline hover:text-indigo-900 font-mono font-bold cursor-pointer">${lastOrd.orderId}</button>`;
+            } else {
+                pillEl.innerText = '-';
+            }
+
+            const diffEl = document.getElementById('dashLastBillDiffBadge');
+            const analysisBox = document.getElementById('lastBillAnalysisBox');
+
+            if (!lastOrd) {
+                diffEl.innerText = 'कोई बिल नहीं';
+                diffEl.className = 'text-base font-extrabold text-slate-400 font-mono mt-1.5 block';
+                analysisBox.innerHTML = `<div class="text-slate-400 text-center py-6">इस दुकान का अभी कोई बिल/ऑर्डर दर्ज नहीं है</div>`;
+            } else {
+                const lastAmt = safeNum(lastOrd.totalAmount);
+                const lastItemsCnt = (lastOrd.items || []).length;
+                let compareHtml = '';
+                if (prevOrd) {
+                    const prevAmt = safeNum(prevOrd.totalAmount);
+                    const diff = lastAmt - prevAmt;
+                    const pct = prevAmt > 0 ? ((diff / prevAmt) * 100).toFixed(1) : '0.0';
+                    const sign = diff >= 0 ? '+' : '-';
+                    diffEl.innerText = `${sign}₹${Math.abs(diff).toLocaleString('en-IN')} (${sign}${Math.abs(parseFloat(pct))}%)`;
+                    diffEl.className = 'text-base font-extrabold font-mono mt-1.5 block ' + (diff >= 0 ? 'text-emerald-700' : 'text-rose-600');
+                    compareHtml = `
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                            <div>
+                                <button type="button" onclick="openOrderPreviewById('${prevOrd.orderId}')" class="text-indigo-700 hover:underline font-mono font-bold text-[11px] text-left block cursor-pointer">${prevOrd.orderId} (${getOrderQtySummary(prevOrd)})</button>
+                                <span class="font-bold text-slate-800">पिछला बिल: ₹${prevAmt.toLocaleString('en-IN')}</span>
+                            </div>
+                            <span class="font-extrabold font-mono text-sm shrink-0 ${diff >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${sign}₹${Math.abs(diff).toLocaleString('en-IN')}</span>
+                        </div>`;
+                } else {
+                    diffEl.innerText = 'प्रथम बिल';
+                    diffEl.className = 'text-base font-extrabold text-indigo-700 font-mono mt-1.5 block';
+                }
+
+                const allOrderLinksHtml = orders.slice().reverse().map(o => `
+                    <button type="button" onclick="openOrderPreviewById('${o.orderId}')" class="w-full text-left bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-lg px-3 py-2 flex items-center justify-between gap-2 transition cursor-pointer">
+                        <div>
+                            <span class="font-mono font-bold text-indigo-700 underline">${o.orderId}</span>
+                            <span class="text-[11px] text-slate-600 block">मात्रा: ${getOrderQtySummary(o)} • ${o.orderDate || '-'}</span>
+                        </div>
+                        <span class="font-mono font-extrabold text-slate-900">₹${safeNum(o.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </button>
+                `).join('');
+
+                analysisBox.innerHTML = `
+                    <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-1">
+                        <div class="flex justify-between items-center font-bold text-slate-900">
+                            <button type="button" onclick="openOrderPreviewById('${lastOrd.orderId}')" class="text-indigo-700 hover:underline font-mono font-extrabold cursor-pointer">अंतिम बिल: ${lastOrd.orderId}</button>
+                            <span class="font-mono text-indigo-700">₹${lastAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-600">मात्रा: ${getOrderQtySummary(lastOrd)} • दिनांक: ${lastOrd.orderDate || '-'} • आइटम: ${lastItemsCnt} • स्थिति: ${lastOrd.status || 'Pending'}</div>
+                    </div>
+                    ${compareHtml}
+                    <div class="space-y-1.5 pt-1">
+                        <span class="text-[11px] font-bold text-slate-600 block">बिल खोलने के लिए ऑर्डर नंबर पर क्लिक करें:</span>
+                        <div class="space-y-1.5 max-h-36 overflow-y-auto">${allOrderLinksHtml}</div>
+                    </div>`;
+            }
+
+            const itemMap = new Map();
+            orders.forEach(o => {
+                (o.items || []).forEach(it => {
+                    const key = String(it.productName || it.productId || 'Item');
+                    const cur = itemMap.get(key) || { name: key, ordersCount: 0, box: 0, patti: 0, pkt: 0, amount: 0 };
+                    cur.ordersCount += 1;
+                    cur.box += safeNum(it.boxQty);
+                    cur.patti += safeNum(it.pattiQty);
+                    cur.pkt += safeNum(it.packetQty);
+                    cur.amount += safeNum(it.lineTotal);
+                    itemMap.set(key, cur);
+                });
+            });
+
+            const itemRows = Array.from(itemMap.values()).sort((a, b) => b.amount - a.amount);
+            document.getElementById('itemAnalysisCountBadge').innerText = `${itemRows.length} आइटम`;
+            const itemBody = document.getElementById('itemWiseAnalysisBody');
+
+            if (!itemRows.length) {
+                itemBody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">कोई आइटम-वाइज़ ऑर्डर डेटा नहीं है</td></tr>`;
+            } else {
+                itemBody.innerHTML = itemRows.map(it => {
+                    const qtyParts = [];
+                    if (it.box > 0) qtyParts.push(`${it.box} Box`);
+                    if (it.patti > 0) qtyParts.push(`${it.patti} Patti`);
+                    if (it.pkt > 0) qtyParts.push(`${it.pkt} Pkt`);
+                    return `
+                        <tr class="hover:bg-slate-50">
+                            <td class="p-2.5 font-bold text-slate-800">${it.name}</td>
+                            <td class="p-2.5 text-center font-mono"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-bold">${it.ordersCount}</span></td>
+                            <td class="p-2.5 text-center font-mono text-indigo-700 font-bold">${qtyParts.join(' | ') || '-'}</td>
+                            <td class="p-2.5 text-right font-extrabold text-emerald-700 font-mono">₹${it.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        </tr>`;
+                }).join('');
+            }
+        }
+
+        function syncTopBarPreviousOrderAndBalance() {
+            const c = retailerSession.activeShop;
+            const prevBalEl = document.getElementById('topBarPrevBalance');
+            const prevOrdEl = document.getElementById('topBarPrevOrderInfo');
+
+            const bal = c ? safeNum(c.openingBalance) : 0;
+            if (prevBalEl) prevBalEl.innerText = '₹' + bal.toLocaleString('en-IN');
+
+            const latestOrd = getLatestOrderForShop(c);
+            if (prevOrdEl) {
+                prevOrdEl.innerText = latestOrd
+                    ? `${latestOrd.orderId} (₹${safeNum(latestOrd.totalAmount).toLocaleString('en-IN')})`
+                    : 'कोई नहीं';
+            }
+        }
+
+        async function loginRetailerByMobile() {
+            loadDB();
+            await syncFromCloud();
+            const mob = normalizePhone(document.getElementById('retMobileInput').value);
+            if (mob.length < 10) { showNotification('कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।', 'error', 4000); return; }
+            if (!db.customers.length) { showNotification('मास्टर ग्राहक लोड नहीं हैं। पहले ओनर ऐप से डेटा जोड़ें।', 'warning', 4500); return; }
+
+            const matches = db.customers.filter(c => normalizePhone(c.mobile) === mob);
+            if (!matches.length) { showNotification(`मोबाइल ${mob} से जुड़ी दुकान नहीं मिली।`, 'error', 4000); return; }
+
+            retailerSession = { loggedIn: true, mobile: mob, matchedShops: matches, activeShop: matches[0] };
+            retailerCart = {};
+
+            document.getElementById('retLoginCard').classList.add('hidden');
+            document.getElementById('retailerAppTabs').classList.remove('hidden');
+            document.getElementById('retPortalWorkspace').classList.remove('hidden');
+
+            const mw = document.getElementById('retMultipleShopWrap'), ms = document.getElementById('retMultiShopSelect');
+            if (matches.length > 1) {
+                mw.classList.remove('hidden');
+                ms.innerHTML = '';
+                matches.forEach((m, i) => ms.appendChild(new Option(`${m.shopName} (${m.notes || '-'})`, i)));
+            } else {
+                mw.classList.add('hidden');
+            }
+
+            applyShop(retailerSession.activeShop);
+            switchRetailerTab('dashboard');
+            showNotification(`स्वागत है! "${retailerSession.activeShop.shopName}" का डैशबोर्ड खुल गया है।`, 'success', 3500);
+        }
+
+        function selectMatchedRetailerShop() {
+            const idx = parseInt(document.getElementById('retMultiShopSelect').value || 0, 10);
+            retailerSession.activeShop = retailerSession.matchedShops[idx] || retailerSession.matchedShops[0];
+            applyShop(retailerSession.activeShop);
+            renderCustomerDashboard();
+        }
+
+        function applyShop(c) {
+            if (!c) return;
+            const compText = c.company || 'AMAN ENTERPRISES / MS TRADERS';
+            document.getElementById('dashShopName').innerText = c.shopName;
+            document.getElementById('dashShopSubMeta').innerText = `मोबाइल: ${c.mobile || '-'} • क्षेत्र: ${c.notes || '-'} • फर्म/कंपनी: ${compText}`;
+            document.getElementById('dashBasicShop').innerText = c.shopName;
+            document.getElementById('dashBasicCompany').innerText = compText;
+            document.getElementById('dashPrevBalance').innerText = `₹${safeNum(c.openingBalance).toLocaleString('en-IN')}`;
+            document.getElementById('orderShopBanner').innerText = `दुकान: ${c.shopName} | फर्म/कंपनी: ${compText}`;
+
+            const h = document.getElementById('dashCreditStatus');
+            h.innerText = c.creditHold ? 'CREDIT HOLD (ऑर्डर प्रतिबंधित)' : 'Normal (ऑर्डर चालू)';
+            h.className = 'font-extrabold text-sm mt-0.5 block ' + (c.creditHold ? 'text-rose-400' : 'text-emerald-400');
+            syncTopBarPreviousOrderAndBalance();
+        }
+
+        function logoutRetailer() {
+            retailerSession = { loggedIn: false, mobile: '', matchedShops: [], activeShop: null };
+            retailerCart = {};
+            document.getElementById('retMobileInput').value = '';
+            document.getElementById('retLoginCard').classList.remove('hidden');
+            document.getElementById('retailerAppTabs').classList.add('hidden');
+            document.getElementById('retPortalWorkspace').classList.add('hidden');
+        }
+
+        function updateRetailerCartItem(id, u, val) {
+            const v = Math.max(0, Math.floor(safeNum(val)));
+            if (!retailerCart[id]) retailerCart[id] = { box: 0, patti: 0, pkt: 0 };
+            retailerCart[id][u] = v;
+            if (!retailerCart[id].box && !retailerCart[id].patti && !retailerCart[id].pkt) delete retailerCart[id];
+            renderRetailerOrderPreview();
+        }
+
+        function clearRetailerCart() {
+            retailerCart = {};
+            renderRetailerCatalog();
+            renderRetailerOrderPreview();
+        }
+
+        function renderRetailerCatalog() {
+            const g = document.getElementById('retCatalogGrid');
+            if (!g) return;
+            g.innerHTML = '';
+
+            const cf = document.getElementById('retCategoryFilter').value;
+            const sq = (document.getElementById('retProductSearch').value || '').toLowerCase();
+            const cs = document.getElementById('retCategoryFilter');
+            const cats = [...new Set(db.products.map(p => p.category || 'General'))];
+            cs.innerHTML = '<option value="ALL">सभी कैटगरी</option>';
+            cats.forEach(c => {
+                const o = new Option(c, c);
+                if (c === cf) o.selected = true;
+                cs.appendChild(o);
+            });
+
+            const list = db.products.filter(p =>
+                (cf === 'ALL' || (p.category || 'General') === cf) &&
+                (p.name || '').toLowerCase().includes(sq)
+            );
+            if (!list.length) {
+                g.innerHTML = '<p class="text-xs text-slate-400 col-span-full py-8 text-center">कोई प्रोडक्ट उपलब्ध नहीं है।</p>';
+                return;
+            }
+
+            list.forEach(p => {
+                const b = safeNum(p.boxRate), pt = safeNum(p.pattiRate), pk = safeNum(p.packetRate);
+                const q = retailerCart[p.id] || { box: 0, patti: 0, pkt: 0 };
+                const d = document.createElement('div');
+                d.className = 'bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2';
+                d.innerHTML = `
+                    <div>
+                        <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">${p.category || 'General'}</span>
+                        <h4 class="font-bold text-slate-900 text-xs mt-1">${p.name}</h4>
+                    </div>
+                    <div class="space-y-1.5 text-xs pt-1.5 border-t border-slate-200">
+                        ${b > 0 ? `<div class="flex items-center justify-between"><span>Box (${p.packetsInBox || '-'} pkt) — ₹${b}:</span><input type="number" oninput="updateRetailerCartItem('${p.id}','box',this.value)" onkeydown="blockQtyStepKeys(event)" onwheel="event.preventDefault(); this.blur();" value="${fmtQtyVal(q.box)}" placeholder="" min="0" style="background-color:#000000 !important;color:#ffffff !important;" class="qty-black-box w-16 rounded p-1 text-right font-bold font-mono"></div>` : ''}
+                        ${pt > 0 ? `<div class="flex items-center justify-between"><span>Patti (${p.packetsInPatti || '-'} pkt) — ₹${pt}:</span><input type="number" oninput="updateRetailerCartItem('${p.id}','patti',this.value)" onkeydown="blockQtyStepKeys(event)" onwheel="event.preventDefault(); this.blur();" value="${fmtQtyVal(q.patti)}" placeholder="" min="0" style="background-color:#000000 !important;color:#ffffff !important;" class="qty-black-box w-16 rounded p-1 text-right font-bold font-mono"></div>` : ''}
+                        ${pk > 0 ? `<div class="flex items-center justify-between"><span>Packet — ₹${pk}:</span><input type="number" oninput="updateRetailerCartItem('${p.id}','pkt',this.value)" onkeydown="blockQtyStepKeys(event)" onwheel="event.preventDefault(); this.blur();" value="${fmtQtyVal(q.pkt)}" placeholder="" min="0" style="background-color:#000000 !important;color:#ffffff !important;" class="qty-black-box w-16 rounded p-1 text-right font-bold font-mono"></div>` : ''}
+                    </div>
+                `;
+                g.appendChild(d);
+            });
+        }
+
+        function getSummary() {
+            const items = [];
+            let grandTotal = 0, totalBoxes = 0, totalPattis = 0, totalPkts = 0;
+
+            Object.keys(retailerCart).forEach(id => {
+                const q = retailerCart[id], p = db.products.find(x => String(x.id) === String(id));
+                if (!q || !p) return;
+                const b = safeNum(p.boxRate), pt = safeNum(p.pattiRate), pk = safeNum(p.packetRate);
+                const lt = (q.box * b) + (q.patti * pt) + (q.pkt * pk);
+                if (!q.box && !q.patti && !q.pkt) return;
+                grandTotal += lt;
+                totalBoxes += q.box;
+                totalPattis += q.patti;
+                totalPkts += q.pkt;
+                items.push({ productId: p.id, productName: p.name, boxQty: q.box, pattiQty: q.patti, packetQty: q.pkt, lineTotal: lt });
+            });
+
+            return { items, grandTotal, totalBoxes, totalPattis, totalPkts };
+        }
+
+        function renderRetailerOrderPreview() {
+            const s = getSummary();
+            const packText = `${s.totalBoxes} Box | ${s.totalPattis} Patti | ${s.totalPkts} Pkt`;
+            const totalText = '₹' + s.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            const topPack = document.getElementById('topBarPackSummary');
+            const topTot = document.getElementById('topBarBillTotal');
+            if (topPack) topPack.innerText = packText;
+            if (topTot) topTot.innerText = totalText;
+        }
+
+        function openOrderConfirmModal() {
+            const c = retailerSession.activeShop;
+            if (!retailerSession.loggedIn || !c) { showNotification('पहले मोबाइल नंबर से लॉगिन करें।', 'error', 3500); return; }
+            const s = getSummary();
+            if (!s.items.length) { showNotification('प्रिव्यू के लिए कम से कम एक आइटम की मात्रा भरें।', 'warning', 3500); return; }
+
+            document.getElementById('modalPreviewShopName').innerText = c.shopName;
+            document.getElementById('modalPreviewShopMeta').innerText = `कंपनी: ${c.company || '-'} | मोबाइल: ${c.mobile} | पिछला बकाया: ₹${safeNum(c.openingBalance).toLocaleString('en-IN')}`;
+            document.getElementById('modalPreviewGrandTotal').innerText = '₹' + s.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('modalPreviewItemsBody').innerHTML = s.items.map(it => {
+                const parts = [];
+                if (it.boxQty > 0) parts.push(`${it.boxQty} Box`);
+                if (it.pattiQty > 0) parts.push(`${it.pattiQty} Patti`);
+                if (it.packetQty > 0) parts.push(`${it.packetQty} Pkt`);
+                return `<tr><td class="p-2 font-semibold">${it.productName}</td><td class="p-2 text-center font-mono text-indigo-700 font-bold">${parts.join(' + ')}</td><td class="p-2 text-right font-mono font-bold">₹${it.lineTotal.toFixed(2)}</td></tr>`;
+            }).join('');
+
+            document.getElementById('orderConfirmModal').classList.remove('hidden');
+        }
+
+        function closeOrderConfirmModal() {
+            document.getElementById('orderConfirmModal').classList.add('hidden');
+        }
+
+        async function submitRetailerOrder() {
+            loadDB();
+            await syncFromCloud();
+            const c = retailerSession.activeShop, s = getSummary();
+            if (!retailerSession.loggedIn || !c) { showNotification('पहले मोबाइल नंबर से लॉगिन करें।', 'error', 3500); return; }
+            if (c.creditHold) { showNotification('खाता क्रेडिट होल्ड पर है!', 'error', 3500); return; }
+            if (!s.items.length) { showNotification('सबमिट करने से पहले कम से कम एक आइटम चुनें।', 'warning', 3500); return; }
+
+            const ord = {
+                orderId: genId('ORD'),
+                customerId: c.id,
+                shopName: c.shopName,
+                company: c.company || '',
+                mobile: c.mobile,
+                area: c.notes || 'Common Pool',
+                prevBalance: safeNum(c.openingBalance),
+                items: s.items,
+                totalAmount: s.grandTotal,
+                status: 'Pending',
+                orderDate: new Date().toLocaleDateString('hi-IN'),
+                timestamp: new Date().toISOString()
+            };
+
+            db.orders.push(ord);
+            saveDB();
+            closeOrderConfirmModal();
+            clearRetailerCart();
+            document.getElementById('retOrderFormArea').classList.add('hidden');
+
+            lastSubmittedOrderId = ord.orderId;
+            document.getElementById('lastSubmittedOrderIdText').innerText = ord.orderId;
+            document.getElementById('lastSubmittedOrderMeta').innerText = `${c.shopName} • बिल: ₹${ord.totalAmount.toLocaleString('en-IN')} • पिछला बकाया: ₹${safeNum(c.openingBalance).toLocaleString('en-IN')}`;
+            document.getElementById('submittedOrderIdCard').classList.remove('hidden');
+
+            syncTopBarPreviousOrderAndBalance();
+            switchRetailerTab('dashboard');
+            showNotification(`ऑर्डर दर्ज हो गया! Order ID: ${ord.orderId}`, 'success', 4000);
+        }
+
+        function getTodayDraftOrderObj() {
+            const c = retailerSession.activeShop;
+            const s = getSummary();
+            if (!c || !s.items.length) return null;
+            return {
+                orderId: 'TODAY-DRAFT',
+                customerId: c.id,
+                shopName: c.shopName,
+                company: c.company || '',
+                mobile: c.mobile,
+                area: c.notes || 'Common Pool',
+                prevBalance: safeNum(c.openingBalance),
+                items: s.items,
+                totalAmount: s.grandTotal,
+                status: 'Draft',
+                orderDate: new Date().toLocaleDateString('hi-IN')
+            };
+        }
+
+        function buildOrderTextLines(ord, c) {
+            const lines = [
+                `AMAN ERP - आज का ऑर्डर`,
+                `दुकान: ${ord.shopName || '-'} (${ord.mobile || '-'})`,
+                `फर्म/कंपनी: ${ord.company || (c ? c.company : '-') || '-'}`,
+                `क्षेत्र: ${ord.area || '-'} | दिनांक: ${ord.orderDate || '-'}`,
+                `----------------------------------------`
+            ];
+            (ord.items || []).forEach((it, idx) => {
+                const parts = [];
+                if (it.boxQty > 0) parts.push(`${it.boxQty} Box`);
+                if (it.pattiQty > 0) parts.push(`${it.pattiQty} Patti`);
+                if (it.packetQty > 0) parts.push(`${it.packetQty} Pkt`);
+                lines.push(`${idx + 1}. ${it.productName} | मात्रा: ${parts.join(', ') || '-'} | राशि: ₹${safeNum(it.lineTotal).toFixed(2)}`);
+            });
+            lines.push(`----------------------------------------`);
+            lines.push(`कुल बिल राशि: ₹${safeNum(ord.totalAmount).toFixed(2)}`);
+            return lines;
+        }
+
+        function printTodayOrder() {
+            const draft = getTodayDraftOrderObj();
+            if (!draft) {
+                showNotification('आज के ऑर्डर का प्रिंट/पीडीएफ निकालने के लिए पहले कम से कम एक आइटम की मात्रा भरें।', 'warning', 3500);
+                return;
+            }
+            openOrderConfirmModal();
+            setTimeout(() => window.print(), 120);
+        }
+
+        function downloadTodayOrder() {
+            const c = retailerSession.activeShop;
+            const draft = getTodayDraftOrderObj();
+            if (!draft) {
+                showNotification('आज का ऑर्डर डाउनलोड करने के लिए पहले कम से कम एक आइटम की मात्रा भरें।', 'warning', 3500);
+                return;
+            }
+            const blob = new Blob([buildOrderTextLines(draft, c).join('\n')], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Today_Order_${new Date().toISOString().slice(0, 10)}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showNotification('आज का ऑर्डर डाउनलोड हो गया है।', 'success', 3500);
+        }
+
+        window.onload = function() {
+            loadDB();
+            renderRetailerCatalog();
+            renderRetailerOrderPreview();
+            syncTopBarPreviousOrderAndBalance();
+            syncFromCloud().then(synced => {
+                if (synced) {
+                    renderRetailerCatalog();
+                    renderRetailerOrderPreview();
+                    syncTopBarPreviousOrderAndBalance();
+                    if (retailerSession.loggedIn) renderCustomerDashboard();
+                }
+            });
+        };
+    </script>
+</body>
+</html>
